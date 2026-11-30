@@ -48,6 +48,21 @@ GATE = r'''
 .gate-msg.ok{color:var(--ok)}
 .gate-links{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .who-chip{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;color:var(--muted)}
+.eq-inv{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.eq-inv .check{grid-column:1/-1;white-space:normal}
+@media (max-width:520px){.eq-inv{grid-template-columns:1fr}}
+.eq-conv{display:grid;gap:8px;background:var(--ok-soft);border:1px solid var(--ok);border-radius:8px;padding:12px}
+.eq-conv textarea{font-family:var(--f-mono);font-size:.82rem;min-height:130px}
+.eq-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-block;text-decoration:none;color:var(--ink)}
+.eq-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.eq-table{width:100%;border-collapse:collapse;font-size:.86rem;min-width:560px}
+.eq-table th,.eq-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.eq-table tr:last-child td{border-bottom:0}
+.eq-table th{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;background:var(--surface-2)}
+.eq-table td.acts{white-space:nowrap;text-align:right}
+.eq-table td.acts button{padding:5px 8px;font-size:.8rem}
+.tag{display:inline-block;font-size:.7rem;padding:1px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin-left:6px;font-weight:600}
 </style>
 <div class="gate" id="gate">
   <div class="gate-box">
@@ -72,6 +87,25 @@ GATE = r'''
     <p class="gate-msg" id="gMsg" role="status"></p>
   </div>
 </div>
+<dialog id="eqDlg"><div class="dlg">
+  <div class="dlg-head"><h2>Equipe</h2><button type="button" class="ghost" id="eqClose">Fechar</button></div>
+  <div class="dlg-body">
+    <form id="eqForm" class="eq-inv">
+      <label class="field"><span class="label">Convidar por e-mail</span><input id="eqEmail" type="email" required placeholder="nome@adnconstrutora.com.br" autocomplete="off"></label>
+      <button class="primary" type="submit" id="eqBtn">Convidar</button>
+      <label class="check"><input type="checkbox" id="eqAdmin"> Administrador (também pode convidar e remover pessoas)</label>
+    </form>
+    <div id="eqConvite" class="eq-conv" hidden>
+      <span class="label" id="eqConvTit">Convite pronto. Envie para a pessoa:</span>
+      <textarea id="eqTxt" readonly></textarea>
+      <div class="eq-row"><button type="button" class="primary" id="eqCopy">Copiar convite</button><a class="btn" id="eqMail" href="#" target="_blank" rel="noopener">Abrir no e-mail</a><span class="note">A senha provisória só aparece agora; depois, só gerando outra.</span></div>
+    </div>
+    <div class="field"><span class="label">Quem tem acesso</span>
+      <div class="eq-wrap"><table class="eq-table"><thead><tr><th>E-mail</th><th>Situação</th><th>Último acesso</th><th></th></tr></thead><tbody id="eqList"><tr><td colspan="4">Carregando…</td></tr></tbody></table></div>
+    </div>
+    <p class="gate-msg" id="eqMsg" role="status"></p>
+  </div>
+</div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
@@ -123,6 +157,53 @@ function colRef(t){return{path:t,
 const db={doc:p=>{const s=p.split('/');return docRef(s[0],s[1])},collection:p=>colRef(p)};
 const downloads={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
 
+/* ---------- Equipe (só administradores) ---------- */
+let eqEu='', eqArm=null;
+function eqMsg(t,ok){const m=$g('eqMsg');m.textContent=t||'';m.className='gate-msg'+(ok?' ok':'')}
+async function eqCall(body){
+  const {data,error}=await sb.functions.invoke('equipe',{body});
+  if(error){let m=error.message||'erro';try{const j=await error.context.json();if(j&&j.erro)m=j.erro}catch(_){}
+    if(/failed to send|fetch|not found|404/i.test(m))m='A função “equipe” ainda não está publicada no Supabase (veja o passo a passo).';throw new Error(m)}
+  if(data&&data.erro)throw new Error(data.erro);return data;
+}
+const fmtDH=s=>s?new Date(s).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'nunca';
+const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function eqLoad(){
+  try{const r=await eqCall({acao:'listar'});eqEu=r.eu;
+    $g('eqList').innerHTML=r.lista.map(p=>{
+      const sit=!p.conta?'Sem conta criada':!p.autorizado?'Conta sem liberação':p.primeiroAcessoPendente?'Aguardando primeiro acesso':'Ativo';
+      const me=p.email===eqEu;
+      return`<tr><td>${escH(p.email)}${p.admin?'<span class="tag">Admin</span>':''}${me?' <span class="muted">(você)</span>':''}</td><td>${sit}</td><td>${fmtDH(p.ultimoAcesso)}</td>
+        <td class="acts">${!p.conta||!p.autorizado?`<button type="button" data-eq="convidar" data-email="${escH(p.email)}">Liberar acesso</button>`:`<button type="button" data-eq="nova_senha" data-email="${escH(p.email)}">Nova senha</button>`}
+        ${p.conta&&!me?`<button type="button" data-eq="admin" data-valor="${!p.admin}" data-email="${escH(p.email)}">${p.admin?'Tirar admin':'Tornar admin'}</button>`:''}
+        ${me?'':`<button type="button" class="danger" data-eq="remover" data-email="${escH(p.email)}">Remover</button>`}</td></tr>`}).join('')||'<tr><td colspan="4">Ninguém ainda.</td></tr>';
+  }catch(e){$g('eqList').innerHTML='<tr><td colspan="4"></td></tr>';eqMsg(e.message)}
+}
+function eqConvite(email,senha,novo){
+  const txt=(novo?'Olá! Você recebeu acesso ao painel de Aditivos de Contrato.':'Olá! Sua senha do painel de Aditivos de Contrato foi redefinida.')+'\n\nEndereço: '+SITE_URL+'\nE-mail: '+email+'\nSenha provisória: '+senha+'\n\nNo primeiro acesso o site vai pedir para você criar a sua própria senha.';
+  $g('eqConvTit').textContent=(novo?'Convite pronto para ':'Nova senha de ')+email+'. Envie para a pessoa:';
+  $g('eqTxt').value=txt;$g('eqConvite').hidden=false;
+  $g('eqMail').href='mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent('Acesso ao painel de Aditivos de Contrato')+'&body='+encodeURIComponent(txt);
+}
+function setupEquipe(){
+  const box=document.querySelector('.top-actions');if(!box||$g('btnEquipe'))return;
+  const b=document.createElement('button');b.type='button';b.id='btnEquipe';b.textContent='Equipe';box.prepend(b);
+  b.onclick=()=>{eqMsg('');$g('eqConvite').hidden=true;$g('eqDlg').showModal();eqLoad()};
+  $g('eqClose').onclick=()=>$g('eqDlg').close();
+  $g('eqForm').addEventListener('submit',async e=>{e.preventDefault();const bt=$g('eqBtn');bt.disabled=true;eqMsg('');
+    try{const em=$g('eqEmail').value.trim().toLowerCase();const r=await eqCall({acao:'convidar',email:em,admin:$g('eqAdmin').checked});eqConvite(r.email,r.senha,true);$g('eqEmail').value='';$g('eqAdmin').checked=false;eqMsg('Acesso criado.',true);eqLoad()}
+    catch(err){eqMsg(err.message)}finally{bt.disabled=false}});
+  $g('eqCopy').onclick=async()=>{const t=$g('eqTxt');try{await navigator.clipboard.writeText(t.value);eqMsg('Convite copiado. Cole no Outlook ou no Teams.',true)}catch(_){t.select();try{document.execCommand('copy');eqMsg('Convite copiado.',true)}catch(__){eqMsg('Selecione o texto e copie com Ctrl+C.')}}};
+  $g('eqList').addEventListener('click',async e=>{
+    const t=e.target.closest('[data-eq]');if(!t)return;const acao=t.dataset.eq, email=t.dataset.email;
+    if(acao==='remover'&&eqArm!==t){eqArm=t;t.textContent='Confirmar remoção';setTimeout(()=>{if(eqArm===t){eqArm=null;t.textContent='Remover'}},4000);return}
+    eqArm=null;t.disabled=true;eqMsg('');
+    try{const r=await eqCall({acao,email,valor:t.dataset.valor==='true'});
+      if(r.senha)eqConvite(r.email,r.senha,acao==='convidar');
+      eqMsg(acao==='remover'?'Acesso removido.':acao==='admin'?'Permissão atualizada.':'Pronto.',true);eqLoad()}
+    catch(err){eqMsg(err.message);t.disabled=false}});
+}
+
 /* ---------- Login ---------- */
 async function sair(){try{localStorage.removeItem(CACHE_KEY)}catch(e){}await sb.auth.signOut();location.replace(SITE_URL)}
 function startApp(email){
@@ -132,6 +213,7 @@ function startApp(email){
   const box=document.querySelector('.top-actions');
   if(box){const c=document.createElement('span');c.className='who-chip';c.innerHTML='<span></span><button type="button" class="ghost">Sair</button>';c.firstChild.textContent=email;c.lastChild.onclick=sair;box.prepend(c)}
   $g('gate').hidden=true;
+  sb.auth.getUser().then(({data})=>{if(data&&data.user&&data.user.app_metadata&&data.user.app_metadata.admin===true)setupEquipe()});
 }
 async function check(session){
   if(checking||started)return;checking=true;
