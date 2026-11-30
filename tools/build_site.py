@@ -23,6 +23,9 @@ for a, b in [
     assert a in src, a
     src = src.replace(a, b)
 
+# O aviso de "cópia antiga" é só do painel do Claude
+src = re.sub(r'<!--EXT-BANNER-->.*?<!--/EXT-BANNER-->\n?', '', src, flags=re.S)
+
 # O script principal só roda depois do login
 i = src.rindex('<script>'); j = src.rindex('</script>')
 app_code = src[i + len('<script>'):j]
