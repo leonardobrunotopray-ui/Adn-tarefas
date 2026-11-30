@@ -335,6 +335,18 @@ details.imp ul{margin:8px 0 0;padding-left:18px;font-size:.85rem;color:var(--mut
   </form>
 </dialog>
 
+<dialog id="ask">
+  <form class="dlg" id="askFrm" method="dialog">
+    <div class="dlg-head"><h2 id="askTitle">Pergunta</h2><button type="button" class="ghost" data-close>Fechar</button></div>
+    <div class="dlg-body">
+      <p class="muted" id="askSub" style="margin:0"></p>
+      <p id="askQ" style="margin:0;font-size:1.05rem;font-weight:600"></p>
+      <p class="note" id="askHint" style="margin:0"></p>
+    </div>
+    <div class="dlg-foot"><button type="button" data-close>Voltar</button><span class="spacer"></span><button type="button" id="askNo">Não</button><button type="button" class="primary" id="askYes">Sim</button></div>
+  </form>
+</dialog>
+
 <dialog id="num">
   <form class="dlg" id="numFrm" method="dialog">
     <div class="dlg-head"><h2 id="numTitle">Informe o número</h2><button type="button" class="ghost" data-close>Fechar</button></div>
@@ -429,14 +441,14 @@ function tagsFor(d){
   return t.length?`<div class="stage-row" style="justify-content:flex-start">${t.join('')}</div>`:'';
 }
 const teveRep=d=>!!d.teveReprova||d.motivoTipo==='reprova';
-function skipped(d,k){return(k==='negociacao'&&d.negociar!=='sim')||(k==='aprov_gestao'&&d.estouro==='nao')||((k==='correcao_rm'||k==='reaprovacao')&&!teveRep(d))||(k==='criar_insumo'&&d.insumoCadastro!=='nao')}
+function skipped(d,k){return(k==='insumo'&&d.insumoPulado===true)||(k==='negociacao'&&d.negociar!=='sim')||(k==='aprov_gestao'&&d.estouro==='nao')||((k==='correcao_rm'||k==='reaprovacao')&&!teveRep(d))||(k==='criar_insumo'&&d.insumoCadastro!=='nao')}
 function nextKey(d){let i=IDX[d.etapa]+1;while(STAGES[i]&&skipped(d,STAGES[i].k))i++;return STAGES[i]?.k}
 
 function actions(d){
   const k=d.etapa;
   if(d.arquivado)return[{id:'desarquivar',label:'Reativar'}];
-  if(k==='levantamento')return[{id:'cad_sim',label:'Concluir → Insumo na etapa',primary:1},{id:'neg',label:'Precisa negociar → Suprimentos'},{id:'cad_nao',label:'Insumo não existe: pedir ao Orçamento'}];
-  if(k==='negociacao')return[{id:'cad_sim',label:'Negociado → Insumo na etapa',primary:1},{id:'cad_nao',label:'Negociado; insumo não existe → Orçamento'}];
+  if(k==='levantamento')return[{id:'insumo_q',label:'Concluir levantamento…',primary:1},{id:'neg',label:'Precisa negociar → Suprimentos'}];
+  if(k==='negociacao')return[{id:'insumo_q',label:'Negociado…',primary:1}];
   if(k==='criar_insumo')return[{id:'orc_ok',label:'Orçamento criou → Insumo na etapa',primary:1}];
   if(k==='insumo'){
     if(d.insumoExiste==='nao'&&!d.alocacaoOk&&!d.alocacaoSolicitada)return[{id:'insumo_nao',label:'E-mail enviado ao Controle',primary:1},{id:'alocado',label:'Controle já alocou → subir RM'}];
@@ -505,6 +517,28 @@ function askMotivo(title,sub,okLabel,cur){
 }
 $('#motFrm').addEventListener('submit',e=>{e.preventDefault();const m=$('#motIn').value.trim();if(!m)return;const r=motResolve;motResolve=null;$('#mot').close();r&&r(m)});
 $('#mot').addEventListener('close',()=>{if(motResolve){motResolve(null);motResolve=null}});
+// Pergunta Sim/Não; resolve true, false ou null (Voltar)
+let askResolve=null;
+function askYesNo(title,sub,q,hint){
+  $('#askTitle').textContent=title;$('#askSub').textContent=sub||'';$('#askQ').textContent=q;$('#askHint').textContent=hint||'';
+  $('#ask').showModal();$('#askYes').focus();
+  return new Promise(r=>{askResolve=r});
+}
+const askDone=v=>{const r=askResolve;askResolve=null;$('#ask').close();r&&r(v)};
+$('#askYes').addEventListener('click',()=>askDone(true));
+$('#askNo').addEventListener('click',()=>askDone(false));
+$('#ask').addEventListener('close',()=>{if(askResolve&&!$('#ask').open){askResolve(null);askResolve=null}});
+// Fim do levantamento/negociação: insumo existe no cadastro? já está na etapa?
+async function perguntaInsumo(d){
+  const tit=d.etapa==='negociacao'?'Negociação concluída':'Levantamento concluído', sub=(d.titulo||'')+(d.empreiteiro?' · '+d.empreiteiro:'');
+  const cad=await askYesNo(tit,sub,'O insumo já existe no cadastro do Mega?','Não: vai para Criar insumo (Orçamento).');
+  if(cad===null)return;
+  if(!cad)return move(d,'criar_insumo',{insumoCadastro:'nao',insumoPulado:false,orcPedido:today()},'Insumo não existe no cadastro: pedido ao Orçamento para criar');
+  const eta=await askYesNo(tit,sub,'O insumo já está na etapa do serviço?','Não: vai para Insumo na etapa (pedir alocação ao Controle). Sim: pula direto para Subir RM.');
+  if(eta===null)return;
+  if(!eta)return move(d,'insumo',{insumoCadastro:'sim',insumoExiste:'nao',insumoPulado:false},'Insumo existe no cadastro, mas não na etapa → Insumo na etapa');
+  return move(d,'rm',{insumoCadastro:'sim',insumoExiste:'sim',insumoPulado:true},'Insumo já existe e já está na etapa → Subir RM');
+}
 async function devolver(d){
   const m=await askMotivo('RM devolvida por Suprimentos',(d.titulo||'')+(d.cotacao?' · cotação '+d.cotacao:''),'Registrar devolução');if(!m)return;
   return move(d,'correcao_rm',{motivoTipo:'reprova',motivoOrigem:'suprimentos',motivo:m,motivoData:today(),reprovaResolvida:false,teveReprova:true,reprovas:(d.reprovas||0)+1},'RM devolvida por Suprimentos na aprovação da cotação: '+m+' → Correção da RM');
@@ -521,6 +555,7 @@ function doAction(id,d){
   switch(id){
     case'adv':return move(d,nextKey(d));
     case'neg':return move(d,'negociacao',{negociar:'sim'},'Enviado para negociação com Suprimentos');
+    case'insumo_q':return perguntaInsumo(d);
     case'cad_sim':return move(d,'insumo',{insumoCadastro:d.insumoCadastro==='nao'?'nao':'sim'});
     case'cad_nao':return move(d,'criar_insumo',{insumoCadastro:'nao',orcPedido:today()},'Insumo não existe no cadastro: pedido ao Orçamento para criar');
     case'orc_ok':return move(d,'insumo',{insumoCriado:today(),insumoExiste:'nao'},'Orçamento criou o insumo → Insumo na etapa (pedir alocação ao Controle)');
