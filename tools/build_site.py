@@ -69,7 +69,7 @@ GATE = r'''
     <p class="gate-msg" id="gMsg" role="status"></p>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
 const SUPABASE_URL=__URL__, SUPABASE_KEY=__KEY__;
