@@ -41,6 +41,13 @@ drop policy if exists "cada um ve o proprio acesso" on public.autorizados;
 create policy "cada um ve o proprio acesso" on public.autorizados
   for select to authenticated using (lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')));
 
+-- Permissões das tabelas (projetos novos do Supabase não liberam sozinhos)
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.aditivos, public.config to authenticated, service_role;
+grant select on public.autorizados to authenticated;
+grant select, insert, update, delete on public.autorizados to service_role;
+grant execute on function public.e_autorizado() to authenticated, service_role;
+
 -- Atualização ao vivo entre quem está com o site aberto
 alter publication supabase_realtime add table public.aditivos, public.config;
 
