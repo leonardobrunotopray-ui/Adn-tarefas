@@ -149,6 +149,25 @@ table.q td.p{font-family:var(--f-mono);color:var(--muted)}
 .topright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 table.q tr.g th,table.q tr.g td{border-top:2px solid var(--ink)}
 textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-height:150px;font-family:var(--f-mono);resize:vertical}
+/* Área comum: seletor Apartamentos / Área comum e quadro local × serviço */
+.modesw{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface);justify-self:start;max-width:100%}
+.modesw a{padding:9px 18px;text-decoration:none;color:var(--muted);font:600 .95rem var(--f-head);white-space:nowrap}
+.modesw a[aria-current="true"]{background:var(--accent);color:var(--accent-ink)}
+body.mode-ac .apt-only{display:none!important}
+body:not(.mode-ac) .ac-only{display:none!important}
+table.ac th,table.ac td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:3px 4px;text-align:center}
+table.ac thead th{vertical-align:bottom;background:var(--surface-2)}
+table.ac thead th.v button{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;max-height:150px;overflow:hidden;text-overflow:ellipsis;font:600 .8rem var(--f-head);border:0;background:transparent;padding:4px 2px;color:var(--ink)}
+table.ac thead th.v button:hover,table.ac th.sv button:hover{background:var(--accent-soft)}
+table.ac th.sv{position:sticky;left:0;z-index:1;background:var(--surface);text-align:left;padding:0}
+table.ac th.sv button{border:0;border-radius:0;background:transparent;text-align:left;width:100%;padding:5px 8px;font:600 .82rem var(--f-head);color:var(--ink);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+table.ac tr.sub th.sv button{font:400 .78rem var(--f-body);padding-left:22px;color:var(--muted)}
+table.ac tr.top th,table.ac tr.top td{border-top:2px solid var(--line)}
+table.ac td button.c{width:28px;height:20px;border:1.5px solid var(--ink);border-radius:3px;padding:0;display:block;margin:auto}
+table.ac tr.sub td button.c{height:16px;width:24px;border-width:1px}
+table.ac td button.c:hover{outline:2px solid var(--accent);outline-offset:1px}
+table.ac td.p,table.ac tfoot td{font:500 .74rem var(--f-mono);color:var(--muted);white-space:nowrap}
+table.ac tfoot th,table.ac tfoot td{background:var(--surface-2)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.toolbar,nav.tabs,.no-print,.toast{display:none!important}.map,.tablewrap{border:0}body{background:#fff}}
 </style>
@@ -166,7 +185,15 @@ textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px soli
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Visões">
+  <nav class="modesw" aria-label="Parte da obra"><a href="#mapa" data-m="apt">Apartamentos</a><a href="#ac" data-m="ac">Área comum</a></nav>
+
+  <nav class="tabs ac-only" aria-label="Visões da área comum">
+    <a href="#ac" data-v="ac">Quadro da área comum</a>
+    <a href="#ac-imprimir" data-v="ac-imprimir">Imprimir (PDF A4)</a>
+    <a href="#ac-ajustes" data-v="ac-ajustes">Locais e serviços</a>
+  </nav>
+
+  <nav class="tabs apt-only" aria-label="Visões dos apartamentos">
     <a href="#mapa" data-v="mapa">Mapa por serviço</a>
     <a href="#quadro" data-v="quadro">Quadro geral</a>
     <a href="#imprimir" data-v="imprimir">Imprimir (PDF A4)</a>
@@ -203,6 +230,27 @@ textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px soli
     </div>
   </section>
 
+  <section id="v-ac" class="view" hidden>
+    <div style="display:grid;gap:10px">
+      <div class="summary" id="sumAC"></div>
+      <div class="legend" id="legAC"></div>
+      <div class="tablewrap"><table class="ac" id="acq"></table></div>
+      <p class="note">Toque num quadrado para aplicar o status do pincel. Toque no nome de um <b>serviço</b> para aplicar em todos os locais, ou no nome de um <b>local</b> para aplicar em todos os serviços dele. Use “Não se aplica” para o que não existe naquele local.</p>
+    </div>
+  </section>
+
+  <section id="v-ac-imprimir" class="view" hidden>
+    <div class="panel">
+      <div><h2>Folhas da área comum</h2><p class="note" style="margin:4px 0 0">PDF em folha A4 com a situação no momento em que é gerado.</p></div>
+      <div class="print-opts">
+        <div class="print-card"><div><strong>Quadro da área comum</strong><p>A4 paisagem: serviços × locais, com o status de cada um</p></div><button class="primary" data-pdf="acquadro">Gerar PDF</button></div>
+        <div class="print-card"><div><strong>Resumo da área comum</strong><p>A4 retrato: % por serviço (com empreiteiro) e % por local</p></div><button data-pdf="acresumo">Gerar PDF</button></div>
+        <div class="print-card"><div><strong>Folha em branco para anotar em campo</strong><p>Quadro serviços × locais sem status, para marcar à caneta</p></div><button data-pdf="acblank">Gerar PDF</button></div>
+      </div>
+      <p class="note" id="acPdfMsg"></p>
+    </div>
+  </section>
+
   <section id="v-imprimir" class="view" hidden>
     <div class="panel">
       <div><h2>Folhas para a equipe</h2><p class="note" style="margin:4px 0 0">Gera um PDF em folha A4, pronto para imprimir e fixar no canteiro. O PDF mostra a situação no momento em que é gerado.</p></div>
@@ -219,14 +267,19 @@ textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px soli
 
   <section id="v-ajustes" class="view" hidden>
     <div class="panel">
-      <div class="grid2">
+      <div class="grid2 apt-only">
         <div class="field"><label class="label" for="obra">Nome do empreendimento</label><input id="obra" placeholder="Ex.: Residencial Parque das Flores"></div>
         <div class="field"><label class="label" for="nblocos">Quantidade de blocos</label><input id="nblocos" type="number" min="1" max="200"></div>
         <div class="field"><label class="label" for="pavs">Pavimentos (de baixo para cima, separados por vírgula)</label><input id="pavs"></div>
       </div>
-      <div class="field"><label class="label" for="layout">Disposição dos blocos no mapa (uma fileira por linha, como no canteiro)</label><textarea id="layout" spellcheck="false"></textarea><span class="note">Use intervalos e números separados por vírgula, ex.: <span class="mono">21-16</span> ou <span class="mono">4, 3, 2, 1</span>. Blocos que ficarem de fora entram numa fileira extra no final.</span></div>
+      <div class="field apt-only"><label class="label" for="layout">Disposição dos blocos no mapa (uma fileira por linha, como no canteiro)</label><textarea id="layout" spellcheck="false"></textarea><span class="note">Use intervalos e números separados por vírgula, ex.: <span class="mono">21-16</span> ou <span class="mono">4, 3, 2, 1</span>. Blocos que ficarem de fora entram numa fileira extra no final.</span></div>
+      <div class="field ac-only">
+        <span class="label">Locais da área comum</span>
+        <ul class="svclist" id="loclist"></ul>
+        <div class="row"><input id="newLoc" placeholder="Novo local, ex.: Pet place" style="flex:1 1 220px;width:auto;min-width:0"><button id="addLoc">Adicionar local</button></div>
+      </div>
       <div class="field">
-        <span class="label">Serviços (na ordem de execução)</span>
+        <span class="label"><span class="ac-only">Serviços da área comum</span><span class="apt-only">Serviços dos apartamentos</span> (na ordem de execução)</span>
         <ul class="svclist" id="svclist"></ul>
         <datalist id="empList"></datalist>
         <span class="note">Empreiteiro: quem executa o serviço. Na subcategoria, deixe em branco para usar o mesmo do serviço.</span>
@@ -234,7 +287,8 @@ textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px soli
       </div>
       <div class="row"><button class="primary" id="saveCfg">Salvar ajustes</button><span class="note" id="cfgMsg"></span></div>
       <p class="note">Remover um serviço da lista não apaga as marcações já feitas; se ele voltar com o mesmo nome antigo, é um serviço novo.</p>
-      <p class="note">Pavimentos são reconhecidos pelo nome: pode incluir níveis novos em qualquer posição sem perder marcações, mas renomear um pavimento já marcado zera as marcações dele.</p>
+      <p class="note ac-only">Remover um local da lista não apaga as marcações dele; ele só deixa de aparecer.</p>
+      <p class="note apt-only">Pavimentos são reconhecidos pelo nome: pode incluir níveis novos em qualquer posição sem perder marcações, mas renomear um pavimento já marcado zera as marcações dele.</p>
     </div>
   </section>
 </div>
@@ -257,7 +311,12 @@ function rowsOf(){const seen=new Set(),rows=[];
   return rows}
 function parseLayout(t){return t.split(/\n|;/).map(l=>{const o=[];for(const part of l.split(',')){const m=part.trim().match(/^(\d+)\s*(?:-|a|até)\s*(\d+)$/i);if(m)o.push(...rg(+m[1],+m[2]));else if(/^\d+$/.test(part.trim()))o.push(+part.trim())}return o}).filter(r=>r.length)}
 function fmtLayout(rows){return rows.map(r=>{const parts=[];let i=0;while(i<r.length){let j=i;const d=r[i+1]-r[i];if(Math.abs(d)===1){while(j+1<r.length&&r[j+1]-r[j]===d)j++}if(j-i>=2)parts.push(r[i]+'-'+r[j]);else{for(let k=i;k<=j;k++)parts.push(String(r[k]))}i=j+1}return parts.join(', ')}).join('\n')}
+const DEF_AC_LOC=['Portaria / Guarita','Salão de festas','Churrasqueira','Piscina','Playground','Quadra / Academia','Vias internas e calçadas','Estacionamento','Muro de divisa','Paisagismo','Central de gás','Lixeira'];
+const DEF_AC_SVC=['Fundação','Alvenaria','Instalações elétricas','Instalações hidráulicas','Cobertura / Telhado','Revestimento de parede','Piso / Pavimentação','Esquadrias e portões','Pintura','Iluminação','Paisagismo','Limpeza final'];
+const DEF_AC={locais:DEF_AC_LOC.map((n,i)=>({id:'l'+(i+1),nome:n})),servicos:DEF_AC_SVC.map((n,i)=>({id:'a'+(i+1),nome:n,emp:'',subs:[]}))};
 let cfg=JSON.parse(JSON.stringify(DEF_CFG));
+let acCfg=JSON.parse(JSON.stringify(DEF_AC));
+let acCells={}; // key local_item -> {s,d}
 let cells={}; // key b_sid_p -> {s,d}
 let db=null, user=null, dl=null, canWrite=true;
 const ZL=[1,.9,.8,.7,.6,.5,.4];
@@ -265,8 +324,8 @@ let zoom=(Math.min(window.innerWidth||999,screen.width||999)<600?3:0);
 let brush='ok', svc=null, view='mapa', lastUndo=null;
 let selMode=false; const selSet=new Set(); const sk=(b,s,p)=>`${b}|${s}|${p}`;
 const LS='mapa-servicos-v1';
-try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c){if(c.cfg)cfg=c.cfg;if(c.cells)cells=c.cells;if(c.svc)svc=c.svc;if(c.brush)brush=c.brush;if(c.pzoom!=null)zoom=c.pzoom}}catch(e){}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({cfg,cells,svc,brush,pzoom:zoom}))}catch(e){}}
+try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c){if(c.cfg)cfg=c.cfg;if(c.cells)cells=c.cells;if(c.svc)svc=c.svc;if(c.brush)brush=c.brush;if(c.pzoom!=null)zoom=c.pzoom;if(c.acCfg)acCfg=c.acCfg;if(c.acCells)acCells=c.acCells}}catch(e){}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({cfg,cells,svc,brush,pzoom:zoom,acCfg,acCells}))}catch(e){}}
 function applyZoom(){zoom=Math.max(0,Math.min(ZL.length-1,zoom|0));$('.wrap').style.setProperty('--pz',ZL[zoom]);$('#zLbl').textContent=Math.round(ZL[zoom]*100)+'%';$('#zOut').disabled=zoom>=ZL.length-1;$('#zIn').disabled=zoom<=0}
 document.addEventListener('click',e=>{const t=e.target.closest('#zOut,#zIn,#zLbl');if(!t)return;zoom=t.id==='zLbl'?0:zoom+(t.id==='zOut'?1:-1);applyZoom();saveLocal()});
 
@@ -279,15 +338,29 @@ const groundIdx=()=>cfg.pavs.findIndex(n=>/t[ée]rreo/i.test(n));
 const perRow=()=>{const P=cfg.pavs.length;return P>4?Math.ceil(P/2):P};
 /* Itens rastreáveis: serviços e suas subcategorias. Serviço com subcategorias mostra o status agregado delas. */
 const SEP=': ';
-function items(){const o=[];cfg.servicos.forEach((s,i)=>{const subs=(s.subs||[]).filter(x=>x&&x.nome);
+function items(){return itemsOf(cfg.servicos)}
+function itemsOf(list){const o=[];(list||[]).forEach((s,i)=>{const subs=(s.subs||[]).filter(x=>x&&x.nome);
   const se=(s.emp||'').trim();
   o.push({id:s.id,nome:s.nome,label:s.nome,num:String(i+1),subs,parent:null,emp:se||[...new Set(subs.map(u=>(u.emp||'').trim()).filter(Boolean))].join(', ')});
   subs.forEach((u,j)=>o.push({id:u.id,nome:u.nome,label:s.nome+SEP+u.nome,num:`${i+1}.${j+1}`,subs:[],parent:s.id,emp:(u.emp||'').trim()||se}))});return o}
 const itemById=id=>items().find(x=>x.id===id)||null;
-function leaves(id){const s=cfg.servicos.find(x=>x.id===id);const subs=(s?.subs||[]).filter(x=>x&&x.nome);return subs.length?subs.map(u=>u.id):[id]}
+function leaves(id,list=cfg.servicos){const s=list.find(x=>x.id===id);const subs=(s?.subs||[]).filter(x=>x&&x.nome);return subs.length?subs.map(u=>u.id):[id]}
 function stOf(b,s,p){const L=leaves(s);if(L.length===1&&L[0]===s)return cells[key(b,s,p)]?.s||'none';
   const v=L.map(id=>cells[key(b,id,p)]?.s||'none').filter(x=>x!=='na');
   if(!v.length)return 'na';if(v.every(x=>x==='ok'))return 'ok';if(v.some(x=>x==='ok'||x==='and'))return 'and';return 'none'}
+/* ---------- Área comum: locais × serviços ---------- */
+const acItems=()=>itemsOf(acCfg.servicos);
+const acKey=(l,id)=>`${l}_${id}`;
+const acLocs=()=>(acCfg.locais||[]).filter(l=>l&&l.nome);
+function acSt(l,id){const L=leaves(id,acCfg.servicos);if(L.length===1&&L[0]===id)return acCells[acKey(l,id)]?.s||'none';
+  const v=L.map(x=>acCells[acKey(l,x)]?.s||'none').filter(x=>x!=='na');
+  if(!v.length)return 'na';if(v.every(x=>x==='ok'))return 'ok';if(v.some(x=>x==='ok'||x==='and'))return 'and';return 'none'}
+function acCount(pairs){let ok=0,and=0,tot=0;for(const [l,id] of pairs){const k=acSt(l,id);if(k==='na')continue;tot++;if(k==='ok')ok++;else if(k==='and')and++}return{ok,and,tot,pct:tot?Math.round(ok/tot*100):null}}
+const acRowStats=id=>acCount(acLocs().map(l=>[l.id,id]));
+const acLeafIds=()=>acCfg.servicos.flatMap(s=>leaves(s.id,acCfg.servicos));
+const acLocStats=l=>acCount(acLeafIds().map(id=>[l,id]));
+const acAllStats=()=>acCount(acLocs().flatMap(l=>acLeafIds().map(id=>[l.id,id])));
+const pctTxt=x=>x.pct==null?'N/A':x.pct+'%';
 const today=()=>new Date().toISOString().slice(0,10);
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
@@ -349,8 +422,34 @@ function renderQuadro(){
   const PR=perRow(),lines=[];for(let r=Math.ceil(P/PR)-1;r>=0;r--)lines.push(cfg.pavs.slice(r*PR,r*PR+PR).join(', '));
   $('#qNote').textContent=lines.length>1?`Em cada célula, a fileira de cima é ${lines[0]}; a de baixo, ${lines.slice(1).join('; ')} (da esquerda para a direita).`:`Em cada célula, os quadradinhos são, da esquerda para a direita: ${lines[0]}.`;
 }
+function renderAC(){
+  const L=acLocs(),IT=acItems(),all=acAllStats();
+  const conclL=L.filter(l=>acLocStats(l.id).pct===100).length;
+  $('#sumAC').innerHTML=`<div><b>${pctTxt(all)}</b><span class="muted">da área comum executada</span></div>
+   <div><b>${all.ok}</b><span class="muted">de ${all.tot} itens executados</span></div>
+   <div><b>${all.and}</b><span class="muted">em execução</span></div>
+   <div><b>${conclL}</b><span class="muted">de ${L.length} locais concluídos</span></div>
+   <div class="bar" aria-hidden="true"><span style="width:${all.tot?all.ok/all.tot*100:0}%;background:var(--ok)"></span><span style="width:${all.tot?all.and/all.tot*100:0}%;background:var(--and)"></span></div>`;
+  $('#legAC').innerHTML=['ok','and','none','na'].map(k=>`<span><i class="sw st-${k}"></i>${ST[k].nm}</span>`).join('');
+  if(!L.length||!IT.length){$('#acq').innerHTML=`<tbody><tr><td style="padding:16px;text-align:left">Cadastre os locais e os serviços da área comum em <a href="#ac-ajustes">Locais e serviços</a>.</td></tr></tbody>`;return}
+  let h=`<thead><tr><th class="sv"><span class="label" style="padding:6px 8px;display:block">Serviço \\ Local</span></th>${L.map(l=>`<th class="v"><button data-col="${esc(l.id)}" title="Aplicar a todos os serviços de ${esc(l.nome)}">${esc(l.nome)}</button></th>`).join('')}<th class="p">%</th></tr></thead><tbody>`;
+  for(const it of IT){const sub=!!it.parent;
+    h+=`<tr class="${sub?'sub':'top'}"><th class="sv"><button data-row="${esc(it.id)}" title="${esc(it.label)}${it.emp?' · Empreiteiro: '+esc(it.emp):''} · aplicar em todos os locais">${esc(it.num+(sub?' ':'. ')+it.nome)}</button></th>`;
+    for(const l of L){const k=acSt(l.id,it.id),c=acCells[acKey(l.id,it.id)];const tip=`${l.nome} · ${it.label} · ${ST[k].nm}${c?.d?' em '+fmtD(c.d):''}`;
+      h+=`<td><button class="c st-${k}" data-l="${esc(l.id)}" data-i="${esc(it.id)}" title="${esc(tip)}" aria-label="${esc(tip)}"></button></td>`}
+    h+=`<td class="p">${pctTxt(acRowStats(it.id))}</td></tr>`}
+  h+=`</tbody><tfoot><tr><th class="sv"><span style="padding:5px 8px;display:block;font:600 .8rem var(--f-head)">% do local</span></th>${L.map(l=>`<td>${pctTxt(acLocStats(l.id))}</td>`).join('')}<td><b>${pctTxt(all)}</b></td></tr></tfoot>`;
+  $('#acq').innerHTML=h;
+}
+let locDraft=[];
+function renderLocList(){
+  $('#loclist').innerHTML=locDraft.map((l,i)=>`<li><div class="r"><span class="n">${i+1}</span><input id="lo-${esc(l.id)}" value="${esc(l.nome)}" data-li="${i}" aria-label="Local ${i+1}"><button data-lup="${i}" ${i?'':'disabled'} aria-label="Subir">↑</button><button data-ldn="${i}" ${i<locDraft.length-1?'':'disabled'} aria-label="Descer">↓</button><button data-lrm="${i}" aria-label="Remover local">Remover</button></div></li>`).join('');
+}
 function renderAjustes(){
-  if(document.activeElement?.closest?.('#v-ajustes'))return;
+  if(document.activeElement?.closest?.('#v-ajustes')&&renderAjustes.mode===view)return;
+  renderAjustes.mode=view;
+  if(view==='ac-ajustes'){locDraft=(acCfg.locais||[]).map(l=>({...l}));renderLocList();
+    draft=(acCfg.servicos||[]).map(s=>({...s,subs:(s.subs||[]).map(u=>({...u}))}));renderSvcList();$('#cfgMsg').textContent='';return}
   $('#obra').value=cfg.obra||'';$('#nblocos').value=cfg.blocos;$('#pavs').value=cfg.pavs.join(', ');$('#layout').value=fmtLayout(rowsOf().map(r=>r.map(b=>b+1)));
   draft=cfg.servicos.map(s=>({...s,subs:(s.subs||[]).map(u=>({...u}))}));renderSvcList();
 }
@@ -365,18 +464,21 @@ function renderSvcList(){
 }
 function render(){
   $('#obraLbl').textContent=cfg.obra?cfg.obra:'Controle de execução';
-  $('#sub').textContent=`${cfg.blocos} blocos · ${cfg.pavs.join(', ')} · ${cfg.servicos.length} serviços. Escolha o status no pincel e toque nos andares.`;
+  const ac=view.startsWith('ac');document.body.classList.toggle('mode-ac',ac);
+  $$('.modesw a').forEach(a=>a.setAttribute('aria-current',String(a.dataset.m===(ac?'ac':'apt'))));
+  $('#sub').textContent=ac?`Área comum · ${acLocs().length} locais · ${acCfg.servicos.length} serviços. Escolha o status no pincel e toque nos quadrados.`:`${cfg.blocos} blocos · ${cfg.pavs.join(', ')} · ${cfg.servicos.length} serviços. Escolha o status no pincel e toque nos andares.`;
   renderSvcSelect();renderBrush();
-  $('#toolbar').hidden=!(view==='mapa'||view==='quadro'||view==='imprimir');
-  $('#brush').hidden=$('#undo').hidden=$('#selMode').hidden=view==='imprimir';
+  $('#toolbar').hidden=!(view==='mapa'||view==='quadro'||view==='imprimir'||view==='ac');
+  $('#brush').hidden=$('#undo').hidden=view==='imprimir';$('#selMode').hidden=view==='imprimir'||view==='ac';
   applyZoom();
   renderSel();
-  $('#svcPickWrap').hidden=view==='quadro';
-  $$('.view').forEach(v=>v.hidden=v.id!=='v-'+view);
+  $('#svcPickWrap').hidden=view==='quadro'||view==='ac';
+  const sec=view==='ac-ajustes'?'ajustes':view;
+  $$('.view').forEach(v=>v.hidden=v.id!=='v-'+sec);
   $$('nav.tabs a').forEach(a=>{if(a.dataset.v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const s=itemById(svc),NI=items().length;$('#pSel').textContent=`A4, 1 folha · ${s?s.label:'nenhum serviço'}`;$('#pAll').textContent=`A4, ${NI} folhas (1 por serviço e 1 por subcategoria)`;
   $('#undo').disabled=!lastUndo;
-  if(view==='mapa')renderMapa();if(view==='quadro')renderQuadro();if(view==='ajustes')renderAjustes();
+  if(view==='mapa')renderMapa();if(view==='quadro')renderQuadro();if(view==='ajustes'||view==='ac-ajustes')renderAjustes();if(view==='ac')renderAC();
 }
 
 /* ---------- Edição ---------- */
@@ -389,14 +491,27 @@ async function paint(list){ // list of [b,sid,p]
     const val=brush==='none'?null:{s:brush,d:today(),b:+b,sv:s,p:+p};
     if(val)cells[k]=val;else delete cells[k];writes.push([k,val])}
   if(!writes.length)return;
-  lastUndo=prev;saveLocal();render();await push(writes);
+  lastUndo={col:'exec',prev};saveLocal();render();await push(writes);
 }
-async function push(writes){
+async function acPaint(list){ // list of [local,itemId]
+  if(!canWrite){toast('Você tem acesso só de leitura a esta página.');return}
+  const prev=[],writes=[];
+  for(const [l,id] of list)for(const x of leaves(id,acCfg.servicos)){const k=acKey(l,x);const cur=acCells[k]||null;
+    if((cur?.s||'none')===brush)continue;prev.push([k,cur]);
+    const val=brush==='none'?null:{s:brush,d:today(),l,sv:x};
+    if(val)acCells[k]=val;else delete acCells[k];writes.push([k,val])}
+  if(!writes.length)return;
+  lastUndo={col:'ac',prev};saveLocal();render();await push(writes,'ac');
+}
+async function push(writes,col='exec'){
   if(!db)return;
-  try{await Promise.all(writes.map(([k,v])=>{const ref=db.collection('exec').doc(k);return v?ref.set(v):ref.delete()}))}
+  try{await Promise.all(writes.map(([k,v])=>{const ref=db.collection(col).doc(k);return v?ref.set(v):ref.delete()}))}
   catch(e){toast('Não foi possível salvar: '+(e?.message||e?.code||'erro'));}
 }
-$('#undo').onclick=async()=>{if(!lastUndo)return;const w=[];for(const [k,v] of lastUndo){if(v)cells[k]=v;else delete cells[k];w.push([k,v])}lastUndo=null;saveLocal();render();await push(w);toast('Desfeito')};
+$('#undo').onclick=async()=>{if(!lastUndo)return;const {col,prev}=lastUndo,store=col==='ac'?acCells:cells;const w=[];for(const [k,v] of prev){if(v)store[k]=v;else delete store[k];w.push([k,v])}lastUndo=null;saveLocal();render();await push(w,col);toast('Desfeito')};
+$('#acq').onclick=e=>{const c=e.target.closest('button.c');if(c)return acPaint([[c.dataset.l,c.dataset.i]]);
+  const r=e.target.closest('button[data-row]');if(r)return acPaint(acLocs().map(l=>[l.id,r.dataset.row]));
+  const k=e.target.closest('button[data-col]');if(k)return acPaint(acCfg.servicos.map(s=>[k.dataset.col,s.id]))};
 $('#brush').onclick=e=>{const b=e.target.closest('button[data-b]');if(!b)return;brush=b.dataset.b;saveLocal();renderBrush();renderSel()};
 $('#svc').onchange=e=>{svc=e.target.value;selSet.clear();saveLocal();render()};
 $('#subChips').onclick=e=>{const b=e.target.closest('button[data-it]');if(!b)return;svc=b.dataset.it;selSet.clear();saveLocal();render()};
@@ -404,7 +519,7 @@ $('#subChips').onclick=e=>{const b=e.target.closest('button[data-it]');if(!b)ret
 function renderSel(){
   document.body.classList.toggle('selmode',selMode);
   $('#selMode').setAttribute('aria-pressed',selMode);
-  $('#selBar').hidden=!selMode||view==='imprimir';
+  $('#selBar').hidden=!selMode||!(view==='mapa'||view==='quadro');
   const n=selSet.size;$('#selCount').textContent=n===1?'1 selecionado':`${n} selecionados`;
   $('#selApply').disabled=!n;$('#selApply').textContent=`Aplicar “${ST[brush].nm}”${n?' aos '+n:''}`;
   $('#selQuick').innerHTML=view==='mapa'?'<span class="label">Selecionar em todos os blocos:</span>'+cfg.pavs.map((nm,p)=>`<button data-lv="${p}">${esc(nm)}</button>`).join('')+'<button data-lv="all">Tudo</button>':'';
@@ -448,7 +563,23 @@ $('#svclist').onclick=e=>{const t=e.target.closest('button');if(!t)return;let i;
   else if((i=t.dataset.rm)!=null){draft.splice(+i,1)}else return;renderSvcList()};
 $('#addSvc').onclick=()=>{const n=$('#newSvc').value.trim();if(!n)return;const pos=Math.max(0,Math.min(draft.length,parseInt($('#newPos').value)));draft.splice(isNaN(pos)?draft.length:pos,0,{id:'s'+Date.now().toString(36),nome:n});$('#newSvc').value='';$('#newPos').value='';renderSvcList();$('#cfgMsg').textContent=`“${n}” entrou na linha ${(isNaN(pos)?draft.length-1:pos)+1}. Clique em Salvar ajustes para valer para a equipe.`};
 $('#newSvc').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#addSvc').click()}};
+$('#loclist').oninput=e=>{const i=e.target.dataset.li;if(i!=null)locDraft[i].nome=e.target.value};
+$('#loclist').onclick=e=>{const t=e.target.closest('button');if(!t)return;let i;
+  if((i=t.dataset.lup)!=null){i=+i;[locDraft[i-1],locDraft[i]]=[locDraft[i],locDraft[i-1]]}
+  else if((i=t.dataset.ldn)!=null){i=+i;[locDraft[i+1],locDraft[i]]=[locDraft[i],locDraft[i+1]]}
+  else if((i=t.dataset.lrm)!=null)locDraft.splice(+i,1);else return;renderLocList()};
+$('#addLoc').onclick=()=>{const n=$('#newLoc').value.trim();if(!n)return;locDraft.push({id:'l'+Date.now().toString(36),nome:n});$('#newLoc').value='';renderLocList();$('#cfgMsg').textContent=`“${n}” adicionado. Clique em Salvar ajustes para valer para a equipe.`};
+$('#newLoc').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#addLoc').click()}};
 $('#saveCfg').onclick=async()=>{
+  if(view==='ac-ajustes'){
+    const lo=locDraft.map(l=>({id:l.id,nome:l.nome.trim()})).filter(l=>l.nome);
+    const sv=draft.map(s=>({id:s.id,nome:s.nome.trim(),emp:(s.emp||'').trim(),subs:(s.subs||[]).map(u=>({id:u.id,nome:u.nome.trim(),emp:(u.emp||'').trim()})).filter(u=>u.nome)})).filter(s=>s.nome);
+    if(!lo.length){$('#cfgMsg').textContent='Informe ao menos um local.';return}
+    if(!sv.length){$('#cfgMsg').textContent='Informe ao menos um serviço.';return}
+    acCfg={locais:lo,servicos:sv};saveLocal();
+    if(db&&canWrite){try{await db.doc('config/areacomum').set(acCfg);$('#cfgMsg').textContent='Ajustes da área comum salvos para toda a equipe.'}catch(e){$('#cfgMsg').textContent='Não foi possível salvar: '+(e?.message||e?.code)}}
+    else $('#cfgMsg').textContent='Salvo só neste aparelho (sem conexão ou sem permissão de edição).';
+    document.activeElement?.blur();renderAjustes.mode=null;render();return}
   const nb=Math.max(1,Math.min(200,parseInt($('#nblocos').value)||39));
   const pv=$('#pavs').value.split(',').map(s=>s.trim()).filter(Boolean);
   const sv=draft.map(s=>({id:s.id,nome:s.nome.trim(),emp:(s.emp||'').trim(),subs:(s.subs||[]).map(u=>({id:u.id,nome:u.nome.trim(),emp:(u.emp||'').trim()})).filter(u=>u.nome)})).filter(s=>s.nome);
@@ -462,7 +593,7 @@ $('#saveCfg').onclick=async()=>{
 };
 
 /* ---------- Navegação ---------- */
-function route(){const h=location.hash.slice(1);view=['mapa','quadro','imprimir','ajustes'].includes(h)?h:'mapa';render()}
+function route(){const h=location.hash.slice(1);view=['mapa','quadro','imprimir','ajustes','ac','ac-imprimir','ac-ajustes'].includes(h)?h:'mapa';render()}
 window.addEventListener('hashchange',route);
 
 /* ---------- PDF ---------- */
@@ -570,13 +701,71 @@ function pdfQuadro(d){
   S.forEach((s,i)=>d.text(stats(s.id).pct+'%',left+labW+i*colW+colW/2,yf+4,{align:'center'}));d.setFont('helvetica','normal');
   for(let i=0;i<=S.length;i++){const x=left+labW+i*colW;d.setDrawColor(...C.line);d.setLineWidth(.15);d.line(x,top+4,x,yf+5)}
 }
+function pdfACQuadro(d,blank){
+  const W=297,H=210,L=acLocs(),IT=acItems(),left=10,labW=70,pcW=12;
+  const fit=(t,w)=>{t=String(t||'');if(d.getTextWidth(t)<=w)return t;while(t.length>1&&d.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
+  const colW=(W-left*2-labW-pcW)/Math.max(1,L.length),headH=34,top=38,foot=12;
+  const perPage=Math.max(8,Math.floor((H-top-headH-foot-8)/5.2)),pages=Math.ceil(IT.length/perPage)||1;
+  const all=acAllStats();
+  for(let pg=0;pg<pages;pg++){if(pg)d.addPage('a4','landscape');
+    pdfHeader(d,W,'Área comum'+(blank?' · folha de campo':''),blank?'Marque à caneta conforme a legenda.':`${pctTxt(all)} executado · ${all.ok} de ${all.tot} itens · ${all.and} em execução`+(pages>1?` · folha ${pg+1} de ${pages}`:''));
+    pdfLegend(d,W-12-106,33);
+    const rows=IT.slice(pg*perPage,(pg+1)*perPage),rh=Math.min(6.5,(H-top-headH-foot-8)/Math.max(rows.length,1));
+    d.setFontSize(7);d.setTextColor(...C.ink);d.setFont('helvetica','bold');
+    L.forEach((l,i)=>{const x=left+labW+i*colW+colW/2+1.2;let t=l.nome;while(d.getTextWidth(t)>headH-2&&t.length>3)t=t.slice(0,-2);if(t!==l.nome)t+='…';d.text(t,x,top+headH-1,{angle:90})});
+    if(!blank)d.text('%',left+labW+L.length*colW+pcW/2,top+headH-1,{align:'center'});d.setFont('helvetica','normal');
+    let y=top+headH;
+    rows.forEach((it,ri)=>{const sub=!!it.parent;
+      if(!sub){d.setDrawColor(...C.line);d.setLineWidth(.2);d.line(left,y,W-left,y)}
+      if(ri%2===0){d.setFillColor(246,248,250);d.rect(left,y,W-left*2,rh,'F')}
+      d.setFont('helvetica',sub?'normal':'bold');d.setFontSize(sub?6.8:7.5);d.setTextColor(...C.ink);
+      d.text(fit((sub?'   '+it.num+' ':it.num+'. ')+it.nome,labW-2),left+1,y+rh/2+1.1);d.setFont('helvetica','normal');
+      const sw=Math.min(colW-3,9),sh=rh-(sub?2:1.4);
+      L.forEach((l,i)=>pdfFloor(d,left+labW+i*colW+(colW-sw)/2,y+(rh-sh)/2,sw,sh,blank?'none':acSt(l.id,it.id)));
+      if(!blank){d.setFontSize(6.8);d.setTextColor(...C.muted);d.text(pctTxt(acRowStats(it.id)),left+labW+L.length*colW+pcW/2,y+rh/2+1.1,{align:'center'})}
+      y+=rh});
+    d.setDrawColor(...C.ink);d.setLineWidth(.3);d.line(left,y,W-left,y);
+    if(!blank&&pg===pages-1){d.setFontSize(7);d.setFont('helvetica','bold');d.setTextColor(...C.ink);d.text('% do local',left+1,y+4);
+      L.forEach((l,i)=>d.text(pctTxt(acLocStats(l.id)),left+labW+i*colW+colW/2,y+4,{align:'center'}));d.text(pctTxt(all),left+labW+L.length*colW+pcW/2,y+4,{align:'center'});d.setFont('helvetica','normal')}
+    for(let i=0;i<=L.length;i++){const x=left+labW+i*colW;d.setDrawColor(...C.line);d.setLineWidth(.15);d.line(x,top+4,x,y+(blank?0:5))}
+  }
+}
+function pdfACResumo(d){
+  const W=210,H=297,L0=10,R_=200,IT=acItems(),LO=acLocs(),all=acAllStats();
+  const fit=(t,w)=>{t=String(t||'');if(d.getTextWidth(t)<=w)return t;while(t.length>1&&d.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
+  pdfHeader(d,W,'Resumo da área comum',`${LO.length} locais · ${acCfg.servicos.length} serviços · ${pctTxt(all)} executado · ${all.ok} de ${all.tot} itens · ${all.and} em execução`);
+  const table=(y,title,cols,rows)=>{
+    d.setFont('helvetica','bold');d.setFontSize(10);d.setTextColor(...C.ink);d.text(title,L0,y);y+=3;
+    const X=[];{let x=L0;for(const c of cols){X.push(x);x+=c[1]}}
+    const head=yy=>{d.setFillColor(22,32,42);d.rect(L0,yy,R_-L0,6,'F');d.setTextColor(255,255,255);d.setFontSize(7.5);cols.forEach((c,i)=>d.text(c[0],c[2]?X[i]+c[1]-1.5:X[i]+1.5,yy+4.1,c[2]?{align:'right'}:undefined));d.setFont('helvetica','normal');return yy+6};
+    y=head(y);let n=0;
+    for(const r of rows){const rh=r.sub?5.2:6.2;if(y+rh>H-12){d.addPage('a4','portrait');d.setFont('helvetica','bold');y=head(14)}
+      if(!r.sub&&n++%2===0){d.setFillColor(246,248,250);d.rect(L0,y,R_-L0,rh,'F')}
+      const ty=y+rh/2+1.2;
+      r.cells.forEach((v,i)=>{const c=cols[i];if(v&&v.bar){const st=v.bar,bx=X[i]+1.5,bw=c[1]-3,bh=r.sub?2.2:3,by=y+(rh-bh)/2;d.setFillColor(232,236,240);d.rect(bx,by,bw,bh,'F');
+          if(st.tot){if(st.ok){d.setFillColor(...C.ok);d.rect(bx,by,bw*st.ok/st.tot,bh,'F')}if(st.and){d.setFillColor(...C.and);d.rect(bx+bw*st.ok/st.tot,by,bw*st.and/st.tot,bh,'F')}}return}
+        d.setFont('helvetica',(i<2||c[3])&&!r.sub?'bold':'normal');d.setFontSize(r.sub?6.8:7.6);d.setTextColor(...(c[4]?C.muted:C.ink));
+        const t=fit(v,c[1]-3);d.text(t,c[2]?X[i]+c[1]-1.5:X[i]+1.5,ty,c[2]?{align:'right'}:undefined)});
+      d.setFont('helvetica','normal');if(!r.sub){d.setDrawColor(...C.line);d.setLineWidth(.15);d.line(L0,y,R_,y)}y+=rh}
+    d.setDrawColor(...C.ink);d.setLineWidth(.3);d.line(L0,y,R_,y);return y};
+  let y=table(40,'Por serviço',[['#',10],['Serviço / subcategoria',64],['Empreiteiro',36,false,false,true],['Progresso',30],['%',14,true,true],['Locais exec.',22,true],['Em exec.',14,true]],
+    IT.map(it=>{const st=acRowStats(it.id);return{sub:!!it.parent,cells:[it.num,(it.parent?'› ':'')+it.nome,it.emp||'—',{bar:st},pctTxt(st),st.tot?`${st.ok}/${st.tot}`:'—',st.tot?String(st.and):'—']}}));
+  y+=10;if(y>H-40){d.addPage('a4','portrait');y=16}
+  y=table(y,'Por local',[['#',10],['Local',88],['Progresso',40],['%',14,true,true],['Itens exec.',22,true],['Em exec.',16,true]],
+    LO.map((l,i)=>{const st=acLocStats(l.id);return{sub:false,cells:[String(i+1),l.nome,{bar:st},pctTxt(st),st.tot?`${st.ok}/${st.tot}`:'—',st.tot?String(st.and):'—']}}));
+  d.setFontSize(7);d.setTextColor(...C.muted);
+  d.text(d.splitTextToSize('Locais exec.: locais com o serviço executado / locais em que o serviço se aplica. Itens exec.: serviços executados no local / serviços que se aplicam ao local. "Não se aplica" não entra na conta.',R_-L0),L0,Math.min(y+5,H-9));
+  const np=d.getNumberOfPages();for(let i=1;i<=np;i++){d.setPage(i);d.setFontSize(7);d.setTextColor(...C.muted);d.text(`Página ${i} de ${np}`,R_,H-5,{align:'right'})}
+}
 async function makePdf(kind,btn){
-  const msg=$('#pdfMsg');
+  const msg=kind.startsWith('ac')?$('#acPdfMsg'):$('#pdfMsg');
   if(!window.jspdf){msg.textContent='O gerador de PDF não carregou. Recarregue a página e tente de novo.';return}
   const {jsPDF}=window.jspdf;let d,name;const stamp=today();
   const s=itemById(svc);
   if(kind==='quadro'){d=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});pdfQuadro(d);name=`quadro-geral-${stamp}.pdf`}
   else if(kind==='resumo'){d=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});pdfResumo(d);name=`resumo-etapas-${stamp}.pdf`}
+  else if(kind==='acquadro'||kind==='acblank'){if(!acLocs().length||!acItems().length){msg.textContent='Cadastre locais e serviços da área comum primeiro.';return}d=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});pdfACQuadro(d,kind==='acblank');name=kind==='acblank'?'area-comum-folha-campo.pdf':`area-comum-quadro-${stamp}.pdf`}
+  else if(kind==='acresumo'){d=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});pdfACResumo(d);name=`area-comum-resumo-${stamp}.pdf`}
   else{const RW=rowsOf(),ori=RW.length>Math.max(...RW.map(r=>r.length))*0.9?'portrait':'landscape';d=new jsPDF({orientation:ori,unit:'mm',format:'a4'});
     const list=kind==='all'?items():[s];if(!list[0]){msg.textContent='Escolha um serviço primeiro.';return}
     list.forEach((x,i)=>{if(i)d.addPage('a4',ori);pdfMapaPage(d,x,kind==='blank')});
@@ -588,7 +777,7 @@ async function makePdf(kind,btn){
   try{await dl.save({filename:name,data});msg.textContent=`PDF “${name}” gerado. Abra e imprima em A4 (tamanho real, sem ajustar à página).`}
   catch(e){msg.textContent=e?.code==='declined'?'Download cancelado.':e?.code==='host_unavailable'?'Este aplicativo não salva arquivos. Abra a página num navegador ou no computador.':'Não foi possível salvar o PDF ('+(e?.code||'erro')+').'}
 }
-$('#v-imprimir').onclick=e=>{const b=e.target.closest('button[data-pdf]');if(b)makePdf(b.dataset.pdf,b)};
+$('#v-imprimir').onclick=$('#v-ac-imprimir').onclick=e=>{const b=e.target.closest('button[data-pdf]');if(b)makePdf(b.dataset.pdf,b)};
 
 /* ---------- Dados compartilhados ---------- */
 route();
@@ -600,6 +789,8 @@ setSync('busy','Carregando…');
   if(!db){clearTimeout(timer);setSync('slow','Sem conexão: marcações ficam só neste aparelho');return}
   try{user=await claude.use('user');const c=await user?.can?.('data.write');if(c===false){canWrite=false}}catch(e){}
   db.doc('config/geral').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;if(s.exists){const v=s.data();if(v&&Array.isArray(v.servicos)&&Array.isArray(v.pavs))cfg={...DEF_CFG,...v}}else if(!s.metadata?.fromCache)cfg=JSON.parse(JSON.stringify(DEF_CFG));saveLocal();render()},()=>{});
+  db.doc('config/areacomum').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;if(s.exists){const v=s.data();if(v&&Array.isArray(v.locais)&&Array.isArray(v.servicos))acCfg=v}else if(!s.metadata?.fromCache)acCfg=JSON.parse(JSON.stringify(DEF_AC));saveLocal();render()},()=>{});
+  db.collection('ac').onSnapshot(s=>{if(s.metadata?.fromCache&&s.empty&&Object.keys(acCells).length)return;const n={};s.docs.forEach(x=>{const v=x.data();if(v&&v.s)n[x.id]=v});acCells=n;saveLocal();render()},()=>{});
   db.collection('exec').onSnapshot(s=>{
     if(s.metadata?.fromCache&&s.empty&&Object.keys(cells).length)return;
     const n={};s.docs.forEach(x=>{const v=x.data();if(v&&v.s)n[x.id]=v});cells=n;
