@@ -268,7 +268,7 @@ details.imp ul{margin:8px 0 0;padding-left:18px;font-size:.85rem;color:var(--mut
           <label class="field"><span class="label">Insumo existe na etapa?</span><select id="f_insumo"><option value="">Não verificado</option><option value="sim">Sim</option><option value="nao">Não (pedir alocação ao Controle)</option></select></label>
           <label class="field" id="w_alocPed"><span class="label">Alocação pedida ao Controle</span><input id="f_alocPed" type="date"></label>
           <label class="field" id="w_alocOk"><span class="label">Controle alocou em</span><input id="f_alocOk" type="date"></label>
-          <label class="field"><span class="label">Houve estouro do insumo?</span><select id="f_estouro"><option value="">Ainda não sei</option><option value="nao">Não</option><option value="sim">Sim (coord. + gerente aprovam)</option></select></label>
+          <label class="field"><span class="label">Houve estouro do insumo?</span><select id="f_estouro"><option value="">Ainda não sei</option><option value="nao">Não (só Coordenação aprova)</option><option value="sim">Sim (Coordenação + GGO aprovam)</option></select></label>
           <label class="field"><span class="label">Nº da RM (Mega)</span><input id="f_rm" class="mono"></label>
           <label class="field"><span class="label">Nº da cotação (Mega)</span><input id="f_cot" class="mono"></label>
           <label class="field"><span class="label">Pré-contrato (nº)</span><input id="f_ctAss" class="mono" inputmode="numeric" placeholder="Nº do pré-contrato (Clicksign / Mega)"></label>
@@ -389,7 +389,7 @@ const STAGES=[
  {k:'aprov_controle',n:'Aprov. Controle',a:'Acompanhar a aprovação da RM pelo Controle no Mega.',sla:4,who:'Controle'},
  {k:'correcao_rm',n:'Correção da RM',a:'RM reprovada pelo Controle: corrigir e reenviar a RM no Mega.',sla:2,who:'Você'},
  {k:'reaprovacao',n:'Reaprovação Controle',a:'Acompanhar a reaprovação da RM corrigida pelo Controle.',sla:3,who:'Controle'},
- {k:'aprov_gestao',n:'Aprov. Coord./Gerente',a:'Estouro de insumo: aprovação do coordenador e do gerente de obras.',sla:3,who:'Coord. / Gerente'},
+ {k:'aprov_gestao',n:'Aprov. Coordenação/GGO',a:'Aprovação da RM pela Coordenação.',sla:3,who:'Coordenação / GGO'},
  {k:'cotacao',n:'Cotação',a:'Fazer a cotação no Mega e enviar para aprovação de Suprimentos.',sla:3,who:'Você'},
  {k:'aprov_suprimentos',n:'Aprov. Suprimentos',a:'Aguardar o e-mail de aprovação de Suprimentos no Outlook.',sla:3,who:'Suprimentos'},
  {k:'encerrar',n:'Encerrar cotação',a:'Encerrar a cotação no Mega.',sla:1,who:'Você'},
@@ -441,7 +441,9 @@ function tagsFor(d){
   return t.length?`<div class="stage-row" style="justify-content:flex-start">${t.join('')}</div>`:'';
 }
 const teveRep=d=>!!d.teveReprova||d.motivoTipo==='reprova';
-function skipped(d,k){return(k==='insumo'&&d.insumoPulado===true)||(k==='negociacao'&&d.negociar!=='sim')||(k==='aprov_gestao'&&d.estouro==='nao')||((k==='correcao_rm'||k==='reaprovacao')&&!teveRep(d))||(k==='criar_insumo'&&d.insumoCadastro!=='nao')}
+// Nome da etapa no cartão: a de aprovação muda conforme houve estouro
+function stageName(d,k){if(k==='aprov_gestao')return d.estouro==='sim'?'Aprov. Coordenação + GGO':d.estouro==='nao'?'Aprov. Coordenação':STAGES[IDX[k]].n;return STAGES[IDX[k]].n}
+function skipped(d,k){return(k==='insumo'&&d.insumoPulado===true)||(k==='negociacao'&&d.negociar!=='sim')||((k==='correcao_rm'||k==='reaprovacao')&&!teveRep(d))||(k==='criar_insumo'&&d.insumoCadastro!=='nao')}
 function nextKey(d){let i=IDX[d.etapa]+1;while(STAGES[i]&&skipped(d,STAGES[i].k))i++;return STAGES[i]?.k}
 
 function actions(d){
@@ -456,7 +458,8 @@ function actions(d){
     if(!d.insumoExiste)return[{id:'insumo_sim',label:'Insumo existe → subir RM',primary:1},{id:'insumo_nao',label:'Não existe: e-mail enviado ao Controle'}];
   }
   if(k==='correcao_rm')return[{id:'adv',label:'RM corrigida e reenviada → Reaprovação',primary:1}];
-  if(k==='aprov_controle'||k==='reaprovacao')return[{id:'ctrl_ok',label:'Aprovado sem estouro →',primary:1},{id:'ctrl_estouro',label:'Aprovado com estouro →'},{id:'ctrl_rep',label:'Reprovado…'}];
+  if(k==='aprov_gestao')return[{id:'adv',label:(d.estouro==='sim'?'Coordenação e GGO aprovaram':'Coordenação aprovou')+' → Cotação',primary:1}];
+  if(k==='aprov_controle'||k==='reaprovacao')return[{id:'ctrl_ok',label:'Aprovado sem estouro → Coordenação',primary:1},{id:'ctrl_estouro',label:'Aprovado com estouro → Coordenação + GGO'},{id:'ctrl_rep',label:'Reprovado…'}];
   if(k==='aprov_suprimentos')return[{id:'adv',label:'Cotação aprovada → Encerrar cotação',primary:1},{id:'sup_dev',label:'Devolvido RM…'}];
   if(k==='liberado')return[{id:'arquivar',label:'Arquivar'}];
   const nk=nextKey(d);
@@ -474,6 +477,7 @@ function nextText(d){
   if(d.etapa==='criar_insumo')return'Aguardando o Orçamento criar o insumo no cadastro'+(d.orcPedido?' (pedido em '+fmtD(d.orcPedido)+').':'.');
   if(d.etapa==='insumo'&&d.insumoExiste==='nao'&&!d.alocacaoOk&&!d.alocacaoSolicitada)return'Insumo não existe na etapa: pedir ao Controle, por e-mail, que aloque o insumo na etapa do serviço.';
   if(d.etapa==='insumo'&&d.insumoExiste==='nao'&&!d.alocacaoOk)return'Aguardando o Controle alocar o insumo na etapa do serviço (e-mail enviado em '+fmtD(d.alocacaoSolicitada)+').';
+  if(d.etapa==='aprov_gestao')return d.estouro==='sim'?'Com estouro de insumo: acompanhar a aprovação da Coordenação e do GGO.':'Sem estouro: acompanhar a aprovação da Coordenação.';
   return txt(STAGES[IDX[d.etapa]].a);
 }
 
@@ -562,8 +566,8 @@ function doAction(id,d){
     case'insumo_sim':return move(d,'rm',{insumoExiste:'sim'},'Insumo já existe na etapa → Subir RM');
     case'insumo_nao':return write(d.id,{insumoExiste:'nao',alocacaoSolicitada:today(),log:logPlus(d,'Insumo não existe na etapa: e-mail ao Controle pedindo alocação')});
     case'alocado':return move(d,'rm',{alocacaoOk:today()},'Controle alocou o insumo → Subir RM');
-    case'ctrl_ok':return move(d,'cotacao',{estouro:'nao'},'Controle aprovou, sem estouro → Cotação');
-    case'ctrl_estouro':return move(d,'aprov_gestao',{estouro:'sim'},'Controle aprovou, com estouro → Aprov. Coord./Gerente');
+    case'ctrl_ok':return move(d,'aprov_gestao',{estouro:'nao'},'Controle aprovou, sem estouro → Aprov. Coordenação');
+    case'ctrl_estouro':return move(d,'aprov_gestao',{estouro:'sim'},'Controle aprovou, com estouro → Aprov. Coordenação + GGO');
     case'arquivar':return write(d.id,{arquivado:true,log:logPlus(d,'Arquivado')});
     case'desarquivar':return write(d.id,{arquivado:false,...(isCancel(d)?{motivoTipo:null}:{}),log:logPlus(d,'Reativado')});
     case'ctrl_rep':return reprovar(d);
@@ -635,11 +639,11 @@ function render(){
       <div class="card-top"><div><h3>${esc(d.titulo||'(sem descrição)')}</h3><p class="meta">${meta||'—'}</p></div>${d.valor!=null?`<div class="val">${esc(brl(d.valor))}</div>`:''}</div>
       ${blk(d).length&&!d.arquivado?`<div class="blocks">${blk(d).map(b=>`<span class="chip block">Entrave: ${esc(b)}</span>`).join('')}</div>`:''}
       <ol class="steps" aria-label="Etapa ${i+1} de ${STAGES.length}">${steps}</ol>
-      <div class="stage-row"><span class="stage-name"><span class="num">${pad(i+1)}/${STAGES.length}</span>${esc(STAGES[i].n)}${!d.arquivado&&d.etapa!=='liberado'&&respOf(d,d.etapa)?`<span class="resp"> · ${esc(respOf(d,d.etapa))}</span>`:''}</span><span class="chip ${s.chip}">${esc(s.label)}</span></div>
+      <div class="stage-row"><span class="stage-name"><span class="num">${pad(i+1)}/${STAGES.length}</span>${esc(stageName(d,d.etapa))}${!d.arquivado&&d.etapa!=='liberado'&&respOf(d,d.etapa)?`<span class="resp"> · ${esc(respOf(d,d.etapa))}</span>`:''}</span><span class="chip ${s.chip}">${esc(s.label)}</span></div>
       ${tagsFor(d)}
       ${d.insumoCriado&&IDX[d.etapa]>=IDX.insumo&&IDX[d.etapa]<=IDX.rm?`<p class="note" style="margin:0">Insumo criado pelo Orçamento em ${fmtD(d.insumoCriado)}${d.orcPedido?' (pedido em '+fmtD(d.orcPedido)+')':''}.</p>`:''}
       <p class="next">${esc(nextText(d))}</p>
-      ${d.estouro==='sim'&&i<=IDX.aprov_gestao?'<p class="sub">Com estouro de insumo: precisa de coord. + gerente.</p>':''}
+      ${d.estouro==='sim'&&i<IDX.aprov_gestao?'<p class="sub">Com estouro de insumo: aprovação da Coordenação e do GGO.</p>':''}
       ${repAberta(d)&&!d.arquivado?`<p class="sub bad">${d.motivoOrigem==='suprimentos'?'RM devolvida por Suprimentos':'Reprovado pelo Controle'} em ${fmtD(d.motivoData)}: ${esc(d.motivo||'sem motivo informado')}</p>`:''}
       ${d.arquivado&&isCancel(d)?`<p class="sub bad">Motivo do cancelamento: ${esc(d.motivo||'não informado')}</p>`:''}
       <div class="card-actions"${selMode?' hidden':''}>${acts}<span class="spacer"></span>${ids?`<span class="mono muted" style="font-size:.78rem">${ids}</span>`:''}<button type="button" class="ghost" data-open="${esc(d.id)}">Detalhes</button></div>
@@ -666,7 +670,7 @@ function openDlg(d){
     const i=IDX[d.etapa];
     $('#timeline').innerHTML=STAGES.map((s,j)=>{const c=skipped(d,s.k)?'skip':(j<i||d.etapa==='liberado')?'done':j===i?'cur':'';
       const rw=c!=='skip'&&(c==='done'||c==='cur')?respOf(d,s.k):'';
-      return`<li class="${c}"><span class="dot"></span><span>${esc(s.n)}${rw?`<span class="who">${esc(rw)}</span>`:''}</span><span class="mono muted">${c==='skip'?'não se aplica':fmtD(d.entradas?.[s.k])}</span></li>`}).join('');
+      return`<li class="${c}"><span class="dot"></span><span>${esc(stageName(d,s.k))}${rw?`<span class="who">${esc(rw)}</span>`:''}</span><span class="mono muted">${c==='skip'?'não se aplica':fmtD(d.entradas?.[s.k])}</span></li>`}).join('');
     renderLog(d);
   }
   respOptions();syncFields();
