@@ -257,6 +257,13 @@ $g('gSair2').addEventListener('click',sair);
 '''.replace('__URL__', json.dumps(URL)).replace('__KEY__', json.dumps(KEY))
 
 out = HEAD + page + GATE + '</body></html>\n'
+if cfg.get('standby'):
+    # Modo de espera: publica só um aviso, sem login e sem acesso ao banco.
+    out = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Em pausa</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef1f4;color:#16202a;padding:16px}
+@media (prefers-color-scheme:dark){body{background:#0e1318;color:#e4eaf0}}main{max-width:420px;text-align:center}h1{font-size:1.3rem;margin:0 0 8px}p{margin:0;opacity:.75}</style></head>
+<body><main><h1>Página em pausa</h1><p>Este endereço não está em uso no momento.</p></main></body></html>
+"""
 os.makedirs(os.path.join(ROOT, 'docs'), exist_ok=True)
 open(os.path.join(ROOT, 'docs', 'index.html'), 'w', encoding='utf-8').write(out)
 open(os.path.join(ROOT, 'docs', '.nojekyll'), 'w').close()
