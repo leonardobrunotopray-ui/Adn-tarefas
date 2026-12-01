@@ -92,7 +92,7 @@ td.mq button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 td.mq .nm{font-weight:600;white-space:normal;line-height:1.25}
 td.mq .sub{font-size:.75rem;color:var(--muted);white-space:normal}
 td.mq button:hover .nm{color:var(--accent)}
-td.cb,th.cb{padding:6px 6px;min-width:96px}
+td.cb,th.cb{padding:6px 6px;min-width:124px}
 td.vl,th.vl{padding:6px 6px;min-width:120px;border-right:1px solid var(--line)}
 td.cb select,td.vl input{padding:5px 6px;font-size:.82rem}
 td.vl input{font-family:var(--f-mono);text-align:right}
@@ -157,7 +157,7 @@ dialog form{display:grid;gap:14px;padding:18px}
   <div class="filters">
     <input type="search" id="q" placeholder="Buscar máquina, placa, fornecedor…" aria-label="Buscar">
     <select id="f_obra" aria-label="Obra"><option value="">Todas as obras</option></select>
-    <select id="f_tipo" aria-label="Cobrança"><option value="">Diária e mensal</option><option value="diaria">Só diária</option><option value="mensal">Só mensal</option></select>
+    <select id="f_tipo" aria-label="Cobrança"><option value="">Todas as cobranças</option><option value="diaria">Só diária</option><option value="mensal">Só mensal (22 diárias)</option><option value="travado">Só mês travado</option></select>
   </div>
   <div class="legend" role="toolbar" aria-label="Marcador">
     <span>Marcar dias como:</span>
@@ -183,13 +183,13 @@ dialog form{display:grid;gap:14px;padding:18px}
       <label class="field"><span class="label">Fornecedor</span><input id="m_forn" placeholder="Ex.: Locadora Alfa"></label>
       <label class="field"><span class="label">Obra</span><input id="m_obra" list="obras" placeholder="Ex.: Residencial Jardins"></label>
       <label class="field"><span class="label">Cobrança</span>
-        <select id="m_tipo"><option value="diaria">Por diária</option><option value="mensal">Mensal</option></select></label>
+        <select id="m_tipo"><option value="diaria">Por diária</option><option value="mensal">Mensal (22 diárias)</option><option value="travado">Mês travado (valor fixo)</option></select></label>
       <label class="field"><span class="label" id="m_vlab">Valor da diária (R$)</span><input id="m_valor" inputmode="decimal" placeholder="em branco"></label>
       <label class="field"><span class="label">Chegada na obra</span><input type="date" id="m_ini"></label>
       <label class="field"><span class="label">Devolução</span><input type="date" id="m_fim"></label>
       <label class="field full"><span class="label">Observações</span><textarea id="m_obs" placeholder="Operador incluso, combustível, franquia de horas…"></textarea></label>
     </div>
-    <p class="note" id="m_hint">Por diária: total = diárias marcadas × valor. Mensal: o valor vale 22 diárias, então cada diária marcada = valor ÷ 22.</p>
+    <p class="note" id="m_hint">Por diária: total = diárias marcadas × valor. Mensal: o valor vale 22 diárias, então cada diária marcada = valor ÷ 22. Mês travado: cobra o valor cheio todo mês, com ou sem diárias marcadas.</p>
     <div class="confirm" id="delbox" hidden>
       <span>Excluir esta máquina e todas as diárias marcadas?</span>
       <button type="button" class="danger" id="delyes">Excluir</button>
@@ -222,6 +222,7 @@ const diasNoMes=()=>new Date(ym.y,ym.m+1,0).getDate();
 let db=null, maqs={}, lanc={}, ov={}, editing=null, pen=1;
 const LS='diarias-maquinas-v1';
 const MENSAL_DIAS=22;
+const TIPOS={diaria:{nome:'Diária',per:'por diária'},mensal:{nome:'Mensal (22 diárias)',per:'por mês (22 diárias)'},travado:{nome:'Mês travado',per:'fixo no mês'}};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 /* ---------- armazenamento: banco compartilhado; sem ele, só neste navegador ---------- */
@@ -277,7 +278,9 @@ function calc(m){
   let di=0,pa=0;for(const v of Object.values(dd)){if(v==='P')pa++;else di+=v}
   let total=0,info='';
   let fecha={};
-  if(m.tipo==='mensal'){ // mensal = 22 diárias corridas: a contagem continua de um mês para o outro
+  if(m.tipo==='travado'){ // mês travado: valor fixo no mês, não depende das diárias marcadas
+    total=m.valor??0;info='valor fixo do mês'+(di?' · '+num(di)+' diária'+(di>1?'s':'')+' marcada'+(di>1?'s':''):'');
+  }else if(m.tipo==='mensal'){ // mensal = 22 diárias corridas: a contagem continua de um mês para o outro
     total=m.valor!=null?m.valor/MENSAL_DIAS*di:0;
     const c=ciclo(m);fecha=c.fecha;info=c.info;
   }else{total=m.valor!=null?m.valor*di:0;info=num(di)+' × '+(m.valor!=null?brl(m.valor):'—')}
@@ -336,8 +339,8 @@ function render(){
     const grp=list.filter(x=>!!x.fixada===!!m.fixada), gi=grp.indexOf(m), nm=esc(m.nome);
     h+=`<tr data-id="${esc(m.id)}"${m.fixada?' class="pinned"':''}><td class="sticky mq"><div class="row"><button type="button" data-edit="${esc(m.id)}"><span class="nm">${nm}</span>${sub?`<span class="sub">${sub}</span>`:''}</button>
       <span class="ctl"><button type="button" data-pin aria-pressed="${!!m.fixada}" title="${m.fixada?'Desafixar':'Fixar no topo'}" aria-label="${m.fixada?'Desafixar':'Fixar no topo'} ${nm}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 1 15 5.5l-1.4 1.4-.9-.9-2.6 2.6.3 3.3-1.4 1.4-2.9-2.9L2.4 14.1l-.5-.5 3.7-3.7-2.9-2.9 1.4-1.4 3.3.3L10 3.3l-.9-.9z"/></svg></button><button type="button" data-move="-1" ${gi<=0?'disabled':''} title="Subir" aria-label="Subir ${nm}">▲</button><button type="button" data-move="1" ${gi>=grp.length-1?'disabled':''} title="Descer" aria-label="Descer ${nm}">▼</button></span></div></td>
-      <td class="cb"><select data-tipo="${esc(m.id)}" aria-label="Cobrança de ${esc(m.nome)}"><option value="diaria"${m.tipo!=='mensal'?' selected':''}>Diária</option><option value="mensal"${m.tipo==='mensal'?' selected':''}>Mensal</option></select></td>
-      <td class="vl"><input data-valor="${esc(m.id)}" inputmode="decimal" placeholder="em branco" value="${esc(fmtMoney(m.valor))}" aria-label="Valor de ${esc(m.nome)}"><span class="per">${m.tipo==='mensal'?'por mês (22 diárias)':'por diária'}</span></td>`;
+      <td class="cb"><select data-tipo="${esc(m.id)}" aria-label="Cobrança de ${esc(m.nome)}"><option value="diaria"${!TIPOS[m.tipo]||m.tipo==='diaria'?' selected':''}>Diária</option><option value="mensal"${m.tipo==='mensal'?' selected':''}>Mensal</option><option value="travado"${m.tipo==='travado'?' selected':''}>Mês travado</option></select></td>
+      <td class="vl"><input data-valor="${esc(m.id)}" inputmode="decimal" placeholder="em branco" value="${esc(fmtMoney(m.valor))}" aria-label="Valor de ${esc(m.nome)}"><span class="per">${TIPOS[m.tipo]?.per||'por diária'}</span></td>`;
     for(let d=1;d<=n;d++){
       const w=new Date(ym.y,ym.m,d).getDay(), v=dd[pad(d)], [cls0,t]=cell(v), out=d<p.d0||d>p.d1, fx=c.fecha[d], cls=cls0+(fx?' fx':'');
       h+=`<td class="d${w===0||w===6?' we':''}${out?' out':''}"><button type="button" class="${cls}" data-day="${d}" aria-label="Dia ${d}: ${v===1?'diária':v===0.5?'meia diária':v==='P'?'parada':'vazio'}${fx?' — fecha a mensal '+fx:''}"${fx?` title="Fecha a mensal ${fx} (22 diárias)"`:''}>${t}</button></td>`;
@@ -399,7 +402,7 @@ $('#next').onclick=()=>{ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
 
 /* ---------- cadastro ---------- */
 const F=['nome','ident','forn','obra','tipo','ini','fim','obs'];
-function syncHint(){$('#m_vlab').textContent=$('#m_tipo').value==='mensal'?'Valor mensal (R$)':'Valor da diária (R$)'}
+function syncHint(){$('#m_vlab').textContent=$('#m_tipo').value==='diaria'?'Valor da diária (R$)':'Valor mensal (R$)'}
 $('#m_tipo').onchange=syncHint;
 function openDlg(id){
   editing=id?maqs[id]:null;
@@ -436,7 +439,7 @@ $('#csv').onclick=async()=>{
   const head=['Máquina','Placa/patrimônio','Fornecedor','Obra','Cobrança','Valor'];for(let d=1;d<=n;d++)head.push(pad(d));head.push('Diárias','Paradas','Total');
   const lines=[head.map(q).join(';')];
   list.forEach(m=>{const c=calc(m),dd=dias(m.id+'_'+mesKey());
-    const r=[m.nome,m.ident,m.forn,m.obra,m.tipo==='mensal'?'Mensal':'Diária',fmtMoney(m.valor)];
+    const r=[m.nome,m.ident,m.forn,m.obra,TIPOS[m.tipo]?.nome||'Diária',fmtMoney(m.valor)];
     for(let d=1;d<=n;d++){const v=dd[pad(d)];r.push(v===1?'1':v===0.5?'0,5':v==='P'?'P':'')}
     r.push(String(c.di).replace('.',','),c.pa,c.semValor?'':fmtMoney(c.total));lines.push(r.map(q).join(';'))});
   const text='﻿'+lines.join('\r\n'), name='diarias-'+mesKey()+'.csv';
