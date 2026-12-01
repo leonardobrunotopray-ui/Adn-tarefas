@@ -104,9 +104,10 @@ td.d button:hover{border-color:var(--accent)}
 td.d button.s1{background:var(--ok-soft);color:var(--ok);border-color:var(--ok);font-weight:600}
 td.d button.sh{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 td.d button.sp{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+td.d button.fx{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ok)}
 td.d.out{background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--wk) 4px 6px)}
 td.tt,th.tt{padding:6px 10px;border-left:1px solid var(--line);text-align:right;font-family:var(--f-mono)}
-td.tt small{display:block;color:var(--muted);font-size:.68rem;font-family:var(--f-body)}
+td.tt small{display:block;white-space:normal;min-width:120px;color:var(--muted);font-size:.68rem;font-family:var(--f-body)}
 tfoot td{background:var(--surface-2);font-weight:600;padding:8px 10px}
 tfoot td.sticky{text-align:left}
 
@@ -165,6 +166,7 @@ dialog form{display:grid;gap:14px;padding:18px}
     <button type="button" data-pen="P" aria-pressed="false"><i style="background:var(--bad-soft);color:var(--bad);border-color:var(--bad)">P</i>Parada (não cobra)</button>
     <button type="button" data-pen="0" aria-pressed="false"><i>·</i>Apagar</button>
     <span>Clique no dia para marcar. Clique de novo para desmarcar.</span>
+    <span><i style="box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ok)">1</i>Dia que fecha 22 diárias da mensal</span>
     <span id="sync" aria-live="polite"></span>
   </div>
 
@@ -274,11 +276,28 @@ function calc(m){
   const dd=dias(m.id+'_'+mesKey());
   let di=0,pa=0;for(const v of Object.values(dd)){if(v==='P')pa++;else di+=v}
   let total=0,info='';
-  if(m.tipo==='mensal'){ // mensal = 22 diárias: cada diária marcada vale valor ÷ 22
+  let fecha={};
+  if(m.tipo==='mensal'){ // mensal = 22 diárias corridas: a contagem continua de um mês para o outro
     total=m.valor!=null?m.valor/MENSAL_DIAS*di:0;
-    info=num(di)+'/'+MENSAL_DIAS+' diárias';
+    const c=ciclo(m);fecha=c.fecha;info=c.info;
   }else{total=m.valor!=null?m.valor*di:0;info=num(di)+' × '+(m.valor!=null?brl(m.valor):'—')}
-  return {di,pa,total,info,semValor:m.valor==null};
+  return {di,pa,total,info,fecha,semValor:m.valor==null};
+}
+// Soma as diárias dos meses anteriores e segue contando neste mês; marca o dia em que cada mensal fecha 22.
+function ciclo(m){
+  const mk=mesKey(), pre=m.id+'_';
+  const meses=new Set([...Object.keys(lanc),...Object.keys(ov)].filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length)));
+  let antes=0;meses.forEach(x=>{if(x<mk)for(const v of Object.values(dias(pre+x)))if(v!=='P')antes+=v});
+  const dd=dias(pre+mk), fecha={};let run=antes;
+  for(let d=1;d<=diasNoMes();d++){const v=dd[pad(d)];if(!v||v==='P')continue;
+    const a=Math.floor(run/MENSAL_DIAS+1e-9);run+=v;const b=Math.floor(run/MENSAL_DIAS+1e-9);if(b>a)fecha[d]=b}
+  const veio=antes%MENSAL_DIAS, n=Math.floor(run/MENSAL_DIAS+1e-9), resto=run-n*MENSAL_DIAS;
+  let info;
+  if(resto<1e-9&&run>0)info='Mensal '+n+' fechada (22/22)';
+  else info='Mensal '+(n+1)+': '+num(resto)+'/'+MENSAL_DIAS;
+  if(veio>0)info+=' · veio '+num(veio)+' do mês anterior';
+  for(const d in fecha)if(!(resto<1e-9&&+d===Math.max(...Object.keys(fecha).map(Number))))info+=' · mensal '+fecha[d]+' fechou dia '+d;
+  return {fecha,info};
 }
 // Ordem da lista: fixadas primeiro, depois a ordem que você definiu com as setas
 const cmp=(a,b)=>(b.fixada?1:0)-(a.fixada?1:0)||(a.ordem??1e9)-(b.ordem??1e9)||(a.obra||'').localeCompare(b.obra||'')||a.nome.localeCompare(b.nome);
@@ -320,8 +339,8 @@ function render(){
       <td class="cb"><select data-tipo="${esc(m.id)}" aria-label="Cobrança de ${esc(m.nome)}"><option value="diaria"${m.tipo!=='mensal'?' selected':''}>Diária</option><option value="mensal"${m.tipo==='mensal'?' selected':''}>Mensal</option></select></td>
       <td class="vl"><input data-valor="${esc(m.id)}" inputmode="decimal" placeholder="em branco" value="${esc(fmtMoney(m.valor))}" aria-label="Valor de ${esc(m.nome)}"><span class="per">${m.tipo==='mensal'?'por mês (22 diárias)':'por diária'}</span></td>`;
     for(let d=1;d<=n;d++){
-      const w=new Date(ym.y,ym.m,d).getDay(), v=dd[pad(d)], [cls,t]=cell(v), out=d<p.d0||d>p.d1;
-      h+=`<td class="d${w===0||w===6?' we':''}${out?' out':''}"><button type="button" class="${cls}" data-day="${d}" aria-label="Dia ${d}: ${v===1?'diária':v===0.5?'meia diária':v==='P'?'parada':'vazio'}">${t}</button></td>`;
+      const w=new Date(ym.y,ym.m,d).getDay(), v=dd[pad(d)], [cls0,t]=cell(v), out=d<p.d0||d>p.d1, fx=c.fecha[d], cls=cls0+(fx?' fx':'');
+      h+=`<td class="d${w===0||w===6?' we':''}${out?' out':''}"><button type="button" class="${cls}" data-day="${d}" aria-label="Dia ${d}: ${v===1?'diária':v===0.5?'meia diária':v==='P'?'parada':'vazio'}${fx?' — fecha a mensal '+fx:''}"${fx?` title="Fecha a mensal ${fx} (22 diárias)"`:''}>${t}</button></td>`;
     }
     h+=`<td class="tt">${num(c.di)}${c.pa?`<small>${c.pa} parada${c.pa>1?'s':''}</small>`:''}</td><td class="tt">${c.semValor?'<span class="muted">—</span>':brl(c.total)}<small>${esc(c.info)}</small></td></tr>`;
   });
