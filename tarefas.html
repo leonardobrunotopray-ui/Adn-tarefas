@@ -106,6 +106,15 @@ main{padding-block:14px 120px;display:grid;gap:14px}
 .obs{font-size:.88rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--line);padding-left:8px}
 .item.done .obs{opacity:.7}
 .star:hover{color:var(--prio)}
+.grip{flex:0 0 auto;width:30px;height:56px;border:0;background:none;display:grid;place-items:center;color:var(--muted);opacity:.55;touch-action:none;cursor:grab;margin-left:-6px}
+.grip svg{width:16px;height:16px}
+.grip:hover,.grip:focus-visible{opacity:1}
+.selecting .grip{display:none}
+.item.drag{position:relative;z-index:6;background:var(--surface);box-shadow:0 10px 28px rgba(0,0,0,.22);border-radius:8px;transition:none}
+.item.drag .grip{cursor:grabbing;opacity:1;color:var(--accent)}
+.list.dragging .item:not(.drag){transition:transform .15s}
+.list.dragging{overflow:visible}
+body.no-sel{-webkit-user-select:none;user-select:none}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .empty b{display:block;color:var(--ink);font-family:var(--f-head);font-size:1.05rem;margin-bottom:4px}
 
@@ -339,6 +348,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const ICON_CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const ICON_ST='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
 const ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4z"/><path d="M8 8h8M8 12h5"/></svg>';
+const ICON_GRIP='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>';
 const ICON_CLIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
 const ICON_ST_O='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
 
@@ -347,7 +357,8 @@ let rows=[],db=null,loaded=false,editing=null,addPrio=false;
 let cur='rotina',resp='';
 try{cur=localStorage.getItem('lo-tab')||'rotina';if(!LISTS.some(l=>l.k===cur))cur='rotina'}catch(e){}
 
-function sortOpen(a,b){return (b.prio?1:0)-(a.prio?1:0)||(a.criadoTs||0)-(b.criadoTs||0)}
+const okey=r=>r.ordem??r.criadoTs??0;
+function sortOpen(a,b){return (b.prio?1:0)-(a.prio?1:0)||okey(a)-okey(b)}
 function sortDone(a,b){return (b.concluidoTs||0)-(a.concluidoTs||0)}
 function respNames(){return [...new Set(rows.filter(r=>r.lista==='equipe'&&r.resp).map(r=>r.resp.trim()))].sort((a,b)=>a.localeCompare(b,'pt-BR'))}
 function inView(r){return r.lista===cur&&(cur!=='equipe'||!resp||(r.resp||'').trim()===resp)}
@@ -396,6 +407,7 @@ $('#addPer').onchange=()=>{const p=$('#addPer').value;fillDia($('#addDia'),p,p==
 $('#ePer').onchange=()=>{const p=$('#ePer').value;fillDia($('#eDia'),p,p==='semanal'?1:p==='mensal'?1:null);$('#eDiaLbl').hidden=!(p==='semanal'||p==='mensal')};
 
 function render(){
+  if(drag){drag.pending=true;return}
   // Abas
   $('#tabs').innerHTML=LISTS.map(l=>{
     let open,cls='';
@@ -444,6 +456,7 @@ function item(r){
     <button class="body" data-act="edit" aria-label="Editar"><span class="txt">${esc(r.texto)}</span>${r.obs?`<span class="obs">${esc(r.obs)}</span>`:''}<span class="meta">${meta.join('')}</span></button>
     <button class="note${r.obs?' has':''}" data-act="note" aria-label="${r.obs?'Editar observação':'Adicionar observação'}" title="Observação">${ICON_NOTE}</button>
     ${fe?'':`<button class="star" data-act="prio" aria-label="${r.prio?'Tirar prioridade':'Marcar prioridade'}" aria-pressed="${!!r.prio}">${r.prio?ICON_ST:ICON_ST_O}</button>`}
+    ${fe||rot?'':`<button class="grip" data-act="grip" aria-label="Arrastar para mudar a ordem (ou use as setas)" title="Arrastar">${ICON_GRIP}</button>`}
   </li>`;
 }
 
@@ -483,7 +496,7 @@ $('#addFrm').addEventListener('submit',e=>{
 function onList(e){
   if(longFired){longFired=false;return}
   if(selMode){const li=e.target.closest('.item');if(li&&li.dataset.id)toggleSel(li.dataset.id);return}
-  const b=e.target.closest('[data-act]');if(!b)return;
+  const b=e.target.closest('[data-act]');if(!b||b.dataset.act==='grip')return;
   const r=rows.find(x=>x.id===b.closest('.item').dataset.id);if(!r)return;
   if(b.dataset.act==='ck'&&r.lista==='rotina'&&!r.feito){
     if(rotStatus(r).ck){toast('Já feita neste período.',()=>undoRot(r.id));return}
@@ -760,11 +773,57 @@ $('#bResp').onclick=()=>{
 };
 /* Toque longo numa tarefa também começa a seleção */
 let lpT=null,lpXY=null;
-function lpStart(e){const li=e.target.closest('.item');if(!li||!li.dataset.id||selMode)return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{longFired=true;enterSel(li.dataset.id);if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},550)}
+function lpStart(e){if(e.target.closest('.grip'))return;const li=e.target.closest('.item');if(!li||!li.dataset.id||selMode)return;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{longFired=true;enterSel(li.dataset.id);if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},550)}
 function lpCancel(e){if(e&&e.type==='pointermove'&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])<10)return;clearTimeout(lpT);if(longFired&&e&&(e.type==='pointerup'||e.type==='pointercancel'))setTimeout(()=>longFired=false,350)}
 ['#open','#done'].forEach(s=>{const el=$(s);el.addEventListener('pointerdown',lpStart);['pointerup','pointercancel','pointerleave','pointermove'].forEach(t=>el.addEventListener(t,lpCancel));el.addEventListener('contextmenu',e=>{if(e.target.closest('.item'))e.preventDefault()})});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(lpT);if(longFired)setTimeout(()=>longFired=false,350)}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selMode&&!document.querySelector('dialog[open]'))exitSel()});
+
+/* Arrastar para reordenar (pela alça ⋮⋮ à direita); fica dentro do grupo de prioridade */
+let drag=null;
+function groupOf(li){const r=rows.find(x=>x.id===li.dataset.id);return r&&r.prio?1:0}
+function moveTo(id,newIdx,ids){
+  // ids: ordem atual na tela (só abertas, mesmo grupo); grava nova "ordem" entre os vizinhos
+  const r=rows.find(x=>x.id===id);if(!r)return;
+  const others=ids.filter(x=>x!==id),keys=others.map(x=>okey(rows.find(y=>y.id===x)));
+  const prev=newIdx>0?keys[newIdx-1]:null,next=newIdx<keys.length?keys[newIdx]:null;
+  let k;if(prev==null&&next==null)return;else if(prev==null)k=next-1000;else if(next==null)k=prev+1000;else k=(prev+next)/2;
+  if(k===okey(r))return;save(id,{ordem:k});
+}
+$('#open').addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g||selMode||e.button>0)return;
+  const li=g.closest('.item'),list=$('#open');e.preventDefault();
+  const grp=groupOf(li),items=[...list.querySelectorAll('.item')].filter(x=>groupOf(x)===grp);
+  const rects=items.map(x=>x.getBoundingClientRect());
+  drag={li,id:li.dataset.id,items,ids:items.map(x=>x.dataset.id),from:items.indexOf(li),to:items.indexOf(li),y0:e.clientY,sy0:scrollY,h:rects[items.indexOf(li)].height,mids:rects.map(r=>r.top+scrollY+r.height/2),pid:e.pointerId,pending:false,raf:0,lastY:e.clientY};
+  try{g.setPointerCapture(e.pointerId)}catch(_){}
+  li.classList.add('drag');list.classList.add('dragging');document.body.classList.add('no-sel');
+  if(navigator.vibrate)try{navigator.vibrate(10)}catch(_){}
+  const tick=()=>{if(!drag)return;const m=70,y=drag.lastY;if(y<m)scrollBy(0,-Math.ceil((m-y)/6));else if(y>innerHeight-m)scrollBy(0,Math.ceil((y-innerHeight+m)/6));dragPaint();drag.raf=requestAnimationFrame(tick)};
+  drag.raf=requestAnimationFrame(tick);
+});
+function dragPaint(){
+  const d=drag,dy=(d.lastY+scrollY)-(d.y0+d.sy0);
+  const first=d.mids[0]-d.h/2,last=d.mids[d.mids.length-1]+d.h/2,center=d.mids[d.from]+dy;
+  const clamped=Math.max(first+d.h*0.05,Math.min(last-d.h*0.05,center));
+  d.li.style.transform=`translateY(${clamped-d.mids[d.from]}px)`;
+  let to=d.from;for(let i=0;i<d.mids.length;i++){if(i<d.from&&clamped<d.mids[i]){to=i;break}if(i>d.from&&clamped>d.mids[i])to=i}
+  d.to=to;
+  d.items.forEach((x,i)=>{if(x===d.li)return;let t=0;if(d.from<d.to&&i>d.from&&i<=d.to)t=-d.h;if(d.from>d.to&&i<d.from&&i>=d.to)t=d.h;x.style.transform=t?`translateY(${t}px)`:''});
+}
+$('#open').addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pid)return;e.preventDefault();drag.lastY=e.clientY});
+function endDrag(commit){
+  const d=drag;if(!d)return;cancelAnimationFrame(d.raf);drag=null;
+  d.items.forEach(x=>x.style.transform='');d.li.classList.remove('drag');$('#open').classList.remove('dragging');document.body.classList.remove('no-sel');
+  if(commit&&d.to!==d.from)moveTo(d.id,d.to,d.ids);else render();
+}
+['pointerup','pointercancel'].forEach(t=>$('#open').addEventListener(t,e=>{if(drag&&e.pointerId===drag.pid)endDrag(t==='pointerup')}));
+$('#open').addEventListener('keydown',e=>{
+  const g=e.target.closest('.grip');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+  const li=g.closest('.item'),grp=groupOf(li),ids=[...$('#open').querySelectorAll('.item')].filter(x=>groupOf(x)===grp).map(x=>x.dataset.id);
+  const i=ids.indexOf(li.dataset.id),to=e.key==='ArrowUp'?i-1:i+1;if(to<0||to>=ids.length)return;
+  moveTo(li.dataset.id,to,ids);requestAnimationFrame(()=>{const n=$('#open').querySelector(`.item[data-id="${li.dataset.id}"] .grip`);if(n)n.focus()});
+});
 
 let toastT;
 function toast(m,undo){
